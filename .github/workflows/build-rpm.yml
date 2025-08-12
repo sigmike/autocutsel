@@ -1,0 +1,71 @@
+name: Build RPM (Fedora x86_64)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:42
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools and deps
+        run: |
+          dnf -y update
+          dnf -y install rpmdevtools rpm-build gcc make libXaw-devel libX11-devel libXtst-devel pkgconfig
+          dnf clean all
+
+      - name: Setup rpmbuild tree
+        run: rpmdev-setuptree
+
+      - name: Create source tarball for rpmbuild
+        run: |
+          VERSION="0.10.1"
+          NAME="autocutsel"
+          tar --exclude-vcs --exclude='.github' --exclude='packaging/*.spec' -czf /root/rpmbuild/SOURCES/${NAME}-${VERSION}.tar.gz -C $GITHUB_WORKSPACE .
+
+      - name: Copy spec to SPECS
+        run: |
+          mkdir -p /root/rpmbuild/SPECS
+          cp packaging/autocutsel.spec /root/rpmbuild/SPECS/
+
+      - name: Build RPM (binary + source)
+        run: |
+          rpmbuild -ba /root/rpmbuild/SPECS/autocutsel.spec
+
+      - name: Upload RPM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpm
+          path: /root/rpmbuild/RPMS/
+
+      - name: Create Release (if this run was triggered by a tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        id: create_release
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref_name }}
+          release_name: Release ${{ github.ref_name }}
+          body: |
+            RPM build for ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+
+      - name: Upload RPM to Release (if tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ steps.create_release.outputs.upload_url }}
+          asset_path: /root/rpmbuild/RPMS/x86_64/autocutsel-*.rpm
+          asset_name: autocutsel-${{ github.ref_name }}.x86_64.rpm
+          asset_content_type: application/x-rpm
