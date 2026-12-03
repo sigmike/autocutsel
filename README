@@ -45,6 +45,9 @@ install the devel packages of these libraries.
 On Ubuntu, you may need to install these packages :
   sudo apt-get install libc6-dev libxtst-dev xorg-dev
 
+On openSUSE, you may need to install these packages :
+  sudo zypper install glibc-devel libXtst-devel libX11-devel libXext-devel libXaw-devel libXt-devel libXmu-devel
+
 To install it (as root):
  make install
 
